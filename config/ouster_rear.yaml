@@ -3,10 +3,10 @@
         feature_extract_enable: false
         point_filter_num: 3
         max_iteration: 3
-        filter_size_surf: 0.5
-        filter_size_map: 0.5
+        filter_size_surf: 0.5           # per scan downsampling (default: 0.5)
+        filter_size_map: 0.5            # map downsampling (default: 0.5)
         cube_side_length: 1000.0
-        runtime_pos_log_enable: false
+        runtime_pos_log_enable: true
         map_file_path: "./test.pcd"
 
         common:

@@ -642,7 +642,13 @@ void publish_odometry(const rclcpp::Publisher<
   odomAftMapped.child_frame_id = "body";
   odomAftMapped.header.stamp = get_ros_time(lidar_end_time);
   set_posestamp(odomAftMapped.pose);
-  pubOdomAftMapped->publish(odomAftMapped);
+  // ADDED, publish also velocity
+  V3D v_body = state_point.rot.conjugate() * state_point.vel;  // world -> body (R^T * v)
+  odomAftMapped.twist.twist.linear.x = v_body(0);
+  odomAftMapped.twist.twist.linear.y = v_body(1);
+  odomAftMapped.twist.twist.linear.z = v_body(2);
+
+  pubOdomAftMapped->publish(odomAftMapped); // is publishing before updating covariance (to fix if covariance is used)
   auto P = kf.get_P();
   for (int i = 0; i < 6; i++) {
     int k = i < 3 ? i + 3 : i - 3;
@@ -889,6 +895,7 @@ public:
                                            vector<double>());
     this->get_parameter_or<vector<double>>("mapping.extrinsic_R", extrinR,
                                            vector<double>());
+    // Added to publish ikd_Tree map after /brigde/as_state goes AS_EMERGENCY 
 
     RCLCPP_INFO(this->get_logger(), "p_pre->lidar_type %d", p_pre->lidar_type);
 
@@ -1246,6 +1253,22 @@ int main(int argc, char **argv) {
     pcl::PCDWriter pcd_writer;
     cout << "current scan saved to /PCD/" << file_name << endl;
     pcd_writer.writeBinary(all_points_dir, *pcl_wait_save);
+  }
+
+  /**************** save ikd-tree map (downsampled, what FAST_LIO matched against) ****************/
+  // ADDED
+  {
+    PointVector().swap(ikdtree.PCL_Storage);
+    ikdtree.flatten(ikdtree.Root_Node, ikdtree.PCL_Storage, NOT_RECORD);
+    PointCloudXYZI ikd_map;
+    ikd_map.points = ikdtree.PCL_Storage;
+    ikd_map.width = ikd_map.points.size();
+    ikd_map.height = 1;
+    if (!ikd_map.empty()) {
+      pcl::PCDWriter ikd_writer;
+      ikd_writer.writeBinary(string(ROOT_DIR) + "PCD/ikd_map.pcd", ikd_map);
+      cout << "ikd-tree map (" << ikd_map.size() << " points) saved to /PCD/ikd_map.pcd" << endl;
+    }
   }
 
   if (runtime_pos_log) {
